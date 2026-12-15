@@ -1,4 +1,6 @@
+
 import { NextResponse } from "next/server";
+import OpenAI from "openai";
 import { db } from "@/utils/db";
 import { MockInterview } from "@/utils/schema";
 import { v4 as uuidv4 } from "uuid";
@@ -6,14 +8,37 @@ import moment from "moment";
 
 export async function POST(req) {
     try {
-        const body = await req.json();
-        const { jobPosition, jobDesc, jobExperience, createdBy } = body;
+        const apiKey = process.env.OPENAI_API_KEY;
+
+        if (!apiKey) {
+            throw new Error("OPENAI_API_KEY is missing");
+        }
+
+        const {
+            jobPosition,
+            jobDesc,
+            jobExperience,
+            createdBy
+        } = await req.json();
+
+        if (!jobPosition || !jobDesc || !jobExperience || !createdBy) {
+            return NextResponse.json(
+                { success: false, error: "Missing required fields" },
+                { status: 400 }
+            );
+        }
+
+        const openai = new OpenAI({ apiKey });
 
         const prompt = `
-Generate 5 interview questions WITH answers in JSON format only.
+Generate exactly 5 interview questions with answers.
 
+Return ONLY valid JSON in this format:
 [
-    { "question": "", "answer": "" }
+    {
+        "question": "Interview question",
+        "answer": "Detailed interview answer"
+    }
 ]
 
 Job Role: ${jobPosition}
@@ -21,36 +46,42 @@ Description: ${jobDesc}
 Experience: ${jobExperience} years
 `;
 
-        const res = await fetch(
-            "https://api.openai.com/v1/chat/completions",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-                },
-                body: JSON.stringify({
-                    model: "gpt-4o-mini",
-                    messages: [{ role: "user", content: prompt }],
-                    temperature: 0.7,
-                }),
-            }
-        );
+        const completion = await openai.chat.completions.create({
+            model: "gpt-4o-mini",
+            messages: [
+                {
+                    role: "user",
+                    content: prompt
+                }
+            ],
+            response_format: {
+                type: "json_object"
+            },
+            temperature: 0.7
+        });
 
-        const aiData = await res.json();
+        const text = completion.choices?.[0]?.message?.content;
 
-        if (!aiData.choices || !aiData.choices[0]) {
-            throw new Error("AI response invalid");
+        if (!text) {
+            throw new Error("OpenAI returned empty response");
         }
 
-        const text = aiData.choices[0].message.content;
+        const parsed = JSON.parse(text);
 
-        const cleanText = text
-            .replace(/```json/g, "")
-            .replace(/```/g, "")
-            .trim();
+        // Support both JSON array and JSON object responses
+        const parsedJson = Array.isArray(parsed)
+            ? parsed
+            : parsed.questions;
 
-        const parsedJson = JSON.parse(cleanText);
+        if (
+            !Array.isArray(parsedJson) ||
+            parsedJson.length !== 5 ||
+            parsedJson.some(
+                item => !item.question || !item.answer
+            )
+        ) {
+            throw new Error("Invalid interview JSON structure");
+        }
 
         const mockId = uuidv4();
 
@@ -59,20 +90,30 @@ Experience: ${jobExperience} years
             jsonMockResp: JSON.stringify(parsedJson),
             jobPosition,
             jobDesc,
-            jobExperience,
+            jobExperience: String(jobExperience),
             createdBy,
-            createdAt: moment().format("DD-MM-YYYY"),
+            createdAt: moment().format("DD-MM-YYYY")
         });
 
         return NextResponse.json({
             success: true,
-            mockId,
+            mockId
         });
 
     } catch (error) {
-        console.error("API ERROR:", error);
+        console.error("GENERATE INTERVIEW ERROR:", {
+            message: error.message,
+            status: error.status,
+            code: error.code,
+            type: error.type
+        });
+
         return NextResponse.json(
-            { success: false, error: error.message },
+            {
+                success: false,
+                error: "Failed to generate interview",
+                details: error.message
+            },
             { status: 500 }
         );
     }
