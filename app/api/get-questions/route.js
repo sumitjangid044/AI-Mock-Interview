@@ -1,84 +1,147 @@
+
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-});
+const getCache = () => {
+    if (!globalThis.__questionsCache) {
+        globalThis.__questionsCache = {};
+    }
 
-const cache =
-    global.questionsCache || (global.questionsCache = {});
+    return globalThis.__questionsCache;
+};
 
 export async function POST(req) {
     try {
-        const { category, experience, offset = 0 } = await req.json();
+        const apiKey = process.env.OPENAI_API_KEY;
 
+        if (!apiKey) {
+            console.error("OPENAI_API_KEY is missing");
+
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "OpenAI API key is not configured"
+                },
+                { status: 500 }
+            );
+        }
+
+        const {
+            category,
+            experience,
+            offset = 0
+        } = await req.json();
+
+        if (
+            !category ||
+            experience === undefined ||
+            experience === null ||
+            !Number.isInteger(Number(offset)) ||
+            Number(offset) < 0
+        ) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Invalid category, experience or offset"
+                },
+                { status: 400 }
+            );
+        }
+
+        const start = Number(offset);
         const cacheKey = `${category}-${experience}`;
+        const cache = getCache();
 
-        // total questions cache
         if (!cache[cacheKey]) {
             cache[cacheKey] = [];
         }
 
-        // if already generated enough
-        if (cache[cacheKey].length >= offset + 5) {
-            return NextResponse.json({
-                success: true,
-                questions: cache[cacheKey].slice(offset, offset + 5),
-                hasMore: cache[cacheKey].length < 15,
-            });
-        }
+        const targetCount = Math.min(start + 5, 15);
 
-        const remaining = 15 - cache[cacheKey].length;
-        const generateCount = Math.min(5, remaining);
+        if (cache[cacheKey].length < targetCount) {
+            const generateCount = targetCount - cache[cacheKey].length;
 
-        const completion = await openai.chat.completions.create({
-            model: "gpt-4o-mini",
-            response_format: { type: "json_object" },
-            messages: [
-                {
-                    role: "system",
-                    content:
-                        "You are a senior technical interviewer. Return valid JSON only.",
+            const openai = new OpenAI({ apiKey });
+
+            const completion = await openai.chat.completions.create({
+                model: "gpt-4o-mini",
+                response_format: {
+                    type: "json_object"
                 },
-                {
-                    role: "user",
-                    content: `
-Generate exactly ${generateCount} interview questions.
+                messages: [
+                    {
+                        role: "system",
+                        content:
+                            "You are a senior technical interviewer. Return valid JSON only."
+                    },
+                    {
+                        role: "user",
+                        content: `
+Generate exactly ${generateCount} unique interview questions.
 
 Role: ${category}
 Experience: ${experience} years
 
 Rules:
-- Match difficulty to experience
-- Mix theory + JavaScript coding
-- Do NOT include answers
+- Match difficulty to experience.
+- Mix theoretical and JavaScript coding questions.
+- Do not include answers.
+- Avoid repeating previously generated questions.
 
-Return JSON only:
+Return JSON only in this format:
 {
-  "questions": [{ "question": "text" }]
+    "questions": [
+        { "question": "Interview question" }
+    ]
 }
-`,
-                },
-            ],
-            temperature: 0.4,
-        });
+`
+                    }
+                ],
+                temperature: 0.4
+            });
 
-        const parsed = JSON.parse(
-            completion.choices[0].message.content
-        );
+            const content = completion.choices?.[0]?.message?.content;
 
-        cache[cacheKey].push(...parsed.questions);
+            if (!content) {
+                throw new Error("Empty response from OpenAI");
+            }
+
+            const parsed = JSON.parse(content);
+
+            if (
+                !Array.isArray(parsed.questions) ||
+                parsed.questions.length !== generateCount ||
+                parsed.questions.some(
+                    item => !item || typeof item.question !== "string" ||
+                    !item.question.trim()
+                )
+            ) {
+                throw new Error("Invalid questions format received from OpenAI");
+            }
+
+            cache[cacheKey].push(...parsed.questions);
+        }
+
+        const questions = cache[cacheKey].slice(start, start + 5);
 
         return NextResponse.json({
             success: true,
-            questions: parsed.questions,
-            hasMore: cache[cacheKey].length < 15,
+            questions,
+            hasMore: start + questions.length < 15
         });
-    } catch (err) {
-        console.error("GET QUESTIONS ERROR:", err);
+
+    } catch (error) {
+        console.error("GET QUESTIONS ERROR:", {
+            message: error.message,
+            status: error.status,
+            code: error.code
+        });
 
         return NextResponse.json(
-            { success: false, error: "Failed to generate questions" },
+            {
+                success: false,
+                error: "Failed to generate questions. Please try again."
+            },
             { status: 500 }
         );
     }

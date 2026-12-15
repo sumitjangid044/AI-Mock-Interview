@@ -1,12 +1,25 @@
+
 import { NextResponse } from "next/server";
 import { db } from "@/utils/db";
 import { MockInterview } from "@/utils/schema";
 import { eq, desc } from "drizzle-orm";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req) {
     try {
         const { searchParams } = new URL(req.url);
         const email = searchParams.get("email");
+
+        if (!email) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Email is required"
+                },
+                { status: 400 }
+            );
+        }
 
         const result = await db
             .select()
@@ -16,12 +29,17 @@ export async function GET(req) {
 
         return NextResponse.json({
             success: true,
-            data: result,
+            data: result
         });
+
     } catch (error) {
-        console.error("Interview list error ❌", error);
+        console.error("INTERVIEW LIST ERROR:", error);
+
         return NextResponse.json(
-            { success: false },
+            {
+                success: false,
+                error: "Failed to fetch interviews"
+            },
             { status: 500 }
         );
     }

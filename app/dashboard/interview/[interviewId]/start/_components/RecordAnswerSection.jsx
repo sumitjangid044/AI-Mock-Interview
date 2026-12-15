@@ -135,7 +135,7 @@ function RecordAnswerSection({ mockInterviewQuestion, activeIndex, interviewData
     return (
         <div className="flex items-center justify-center flex-col">
 
-            <div className="relative w-[450px] h-[250px] bg-black rounded-xl flex items-center justify-center mt-10">
+            <div className=" w-[450px] h-[250px] bg-black rounded-xl flex items-center justify-center mt-10">
                 <Image src="/webcam.png" alt="webcam" width={200} height={200} className="absolute" />
                 <Webcam mirrored style={{ height: 300, width: "100%", zIndex: 10 }} />
             </div>
