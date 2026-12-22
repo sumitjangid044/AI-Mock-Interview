@@ -76,3 +76,41 @@
     @apply bg-background text-foreground;
   }
 }
+
+
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+}
+
+html,
+body,
+.dashboard-page {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.dashboard-page::-webkit-scrollbar {
+    display: none;
+    width: 0;
+}
+
+
+
+
+
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+
+
