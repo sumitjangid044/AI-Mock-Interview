@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -12,6 +11,8 @@ import {
 import {
     Search,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     Check,
     BookOpen,
     Sparkles,
@@ -20,6 +21,8 @@ import {
     WandSparkles,
     X
 } from "lucide-react";
+
+const PAGE_SIZE = 5;
 
 export default function QuestionsView({ category, experience }) {
     const [topics, setTopics] = useState([]);
@@ -42,6 +45,7 @@ export default function QuestionsView({ category, experience }) {
 
     const [offset, setOffset] = useState(0);
     const [hasMore, setHasMore] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
     const [error, setError] = useState("");
 
     // Close dropdown when clicking outside or pressing Escape.
@@ -101,6 +105,7 @@ export default function QuestionsView({ category, experience }) {
             setAnswers({});
             setOffset(0);
             setHasMore(false);
+            setCurrentPage(1);
             setError("");
 
             try {
@@ -242,6 +247,7 @@ export default function QuestionsView({ category, experience }) {
             setAnswers({});
             setOffset(0);
             setHasMore(false);
+            setCurrentPage(1);
         }
 
         try {
@@ -295,6 +301,12 @@ export default function QuestionsView({ category, experience }) {
 
             setOffset(requestedOffset);
             setHasMore(Boolean(data.hasMore));
+
+            if (loadMore) {
+                setCurrentPage(Math.floor(requestedOffset / PAGE_SIZE) + 1);
+            } else {
+                setCurrentPage(1);
+            }
 
         } catch (err) {
             setError(
@@ -399,21 +411,48 @@ export default function QuestionsView({ category, experience }) {
         }
     };
 
-    // Load more questions.
+    // Load the next server-side batch of five questions.
     const loadMoreQuestions = () => {
+        if (loadingMore || loadingQuestions || !hasMore) return;
+
         fetchQuestions({
-            requestedOffset: offset + 5,
+            requestedOffset: offset + PAGE_SIZE,
             loadMore: true
         });
     };
 
+    // Keep exactly five questions visible on the current page.
+    const totalPages = Math.max(1, Math.ceil(questions.length / PAGE_SIZE));
+
+    const visibleQuestions = questions.slice(
+        (currentPage - 1) * PAGE_SIZE,
+        currentPage * PAGE_SIZE
+    );
+
+    const goToPage = (page) => {
+        if (page < 1 || page > totalPages) return;
+        setCurrentPage(page);
+    };
+
     return (
         <div className="w-full min-w-0">
+            <style jsx global>{`
+                .questions-hidden-scrollbar {
+                    scrollbar-width: none;
+                    -ms-overflow-style: none;
+                }
 
-            {/* SEARCH QUESTIONS */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+                .questions-hidden-scrollbar::-webkit-scrollbar {
+                    display: none;
+                    width: 0;
+                    height: 0;
+                }
+            `}</style>
 
-                <div className="flex flex-col sm:flex-row gap-3">
+            {/* SEARCH QUESTIONS - COMPACT CONTAINER */}
+            <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+
+                <div className="flex flex-col sm:flex-row gap-2">
 
                     <div className="relative flex-1">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-violet-500" />
@@ -430,7 +469,7 @@ export default function QuestionsView({ category, experience }) {
                                 }
                             }}
                             placeholder="Search any topic, technology, subject, course or question..."
-                            className="w-full h-12 pl-12 pr-4 border border-gray-200 rounded-xl outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
+                            className="w-full h-10 pl-11 pr-4 border border-gray-200 rounded-xl text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"
                         />
                     </div>
 
@@ -438,7 +477,7 @@ export default function QuestionsView({ category, experience }) {
                         type="button"
                         onClick={handleSearch}
                         disabled={loadingQuestions}
-                        className="px-7 h-12 rounded-xl text-white font-semibold bg-gradient-to-r from-violet-600 to-purple-600 hover:shadow-lg disabled:opacity-60 flex items-center justify-center gap-2"
+                        className="px-6 h-10 rounded-xl text-white text-sm font-semibold bg-gradient-to-r from-violet-600 to-purple-600 hover:shadow-lg disabled:opacity-60 flex items-center justify-center gap-2 shrink-0"
                     >
                         {loadingQuestions ? (
                             <Loader2
@@ -454,15 +493,15 @@ export default function QuestionsView({ category, experience }) {
                 </div>
 
                 {/* FILTERS */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
 
                     {/* ROLE */}
                     <div>
-                        <label className="text-sm font-medium text-gray-600 mb-2 block">
+                        <label className="text-xs font-medium text-gray-600 mb-1 block">
                             Role / Field
                         </label>
 
-                        <div className="h-11 px-4 border rounded-xl bg-gray-50 flex items-center gap-2">
+                        <div className="h-10 px-3 border rounded-xl bg-gray-50 flex items-center gap-2">
                             <BookOpen
                                 size={17}
                                 className="text-violet-600 shrink-0"
@@ -479,7 +518,7 @@ export default function QuestionsView({ category, experience }) {
                         className="relative"
                         ref={topicDropdownRef}
                     >
-                        <label className="text-sm font-medium text-gray-600 mb-2 block">
+                        <label className="text-xs font-medium text-gray-600 mb-1 block">
                             Topic
                         </label>
 
@@ -488,7 +527,7 @@ export default function QuestionsView({ category, experience }) {
                             onClick={() =>
                                 setTopicOpen(previous => !previous)
                             }
-                            className="w-full h-11 px-4 border border-gray-200 rounded-xl flex items-center justify-between hover:border-violet-500 bg-white"
+                            className="w-full h-10 px-3 border border-gray-200 rounded-xl flex items-center justify-between hover:border-violet-500 bg-white"
                         >
                             <span className="flex items-center gap-2 min-w-0">
                                 <BookOpen
@@ -557,7 +596,7 @@ export default function QuestionsView({ category, experience }) {
                                     Generate Related Topics
                                 </button>
 
-                                <div className="max-h-64 overflow-y-auto">
+                                <div className="questions-hidden-scrollbar max-h-56 overflow-y-auto">
 
                                     <button
                                         type="button"
@@ -628,7 +667,7 @@ export default function QuestionsView({ category, experience }) {
 
                     {/* DIFFICULTY */}
                     <div>
-                        <label className="text-sm font-medium text-gray-600 mb-2 block">
+                        <label className="text-xs font-medium text-gray-600 mb-1 block">
                             Difficulty
                         </label>
 
@@ -640,7 +679,7 @@ export default function QuestionsView({ category, experience }) {
                                 onChange={event =>
                                     handleDifficultyChange(event.target.value)
                                 }
-                                className="w-full h-11 pl-10 pr-4 border border-gray-200 rounded-xl bg-white outline-none focus:border-violet-500 appearance-none cursor-pointer text-sm"
+                                className="w-full h-10 pl-9 pr-4 border border-gray-200 rounded-xl bg-white outline-none focus:border-violet-500 appearance-none cursor-pointer text-sm"
                             >
                                 <option value="All Difficulty">
                                     All Difficulty
@@ -658,7 +697,7 @@ export default function QuestionsView({ category, experience }) {
             </div>
 
             {/* QUESTIONS HEADING */}
-            <div className="mt-6 mb-4 flex items-center justify-between flex-wrap gap-3">
+            <div className="mt-5 mb-3 flex items-center justify-between flex-wrap gap-3">
 
                 <div>
                     <h2 className="text-xl font-bold text-gray-900">
@@ -738,14 +777,16 @@ export default function QuestionsView({ category, experience }) {
             {/* QUESTIONS */}
             <div className="space-y-4">
 
-                {questions.map((item, index) => {
+                {visibleQuestions.map((item, index) => {
                     const questionText = item.question;
                     const isAnswerLoading =
                         loadingAnswer === questionText;
+                    const questionNumber =
+                        (currentPage - 1) * PAGE_SIZE + index + 1;
 
                     return (
                         <div
-                            key={`${questionText}-${index}`}
+                            key={`${questionText}-${questionNumber}`}
                             className="bg-white border border-gray-200 rounded-xl p-5 hover:shadow-md transition-shadow"
                         >
                             <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
@@ -753,7 +794,7 @@ export default function QuestionsView({ category, experience }) {
                                 <div className="flex-1 min-w-0">
 
                                     <p className="font-semibold text-gray-900 leading-relaxed">
-                                        Q{index + 1}. {questionText}
+                                        Q{questionNumber}. {questionText}
                                     </p>
 
                                     <div className="flex flex-wrap gap-2 mt-3">
@@ -816,24 +857,72 @@ export default function QuestionsView({ category, experience }) {
                 })}
             </div>
 
-            {/* LOAD MORE */}
-            {hasMore && questions.length > 0 && (
-                <div className="text-center mt-6">
+            {/* PAGINATION - APPEARS AFTER THE NEXT FIVE QUESTIONS ARE LOADED */}
+            {questions.length > PAGE_SIZE && (
+                <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3">
+                    <p className="text-xs text-gray-500">
+                        Page {currentPage} of {totalPages}
+                    </p>
 
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => goToPage(currentPage - 1)}
+                            disabled={currentPage === 1}
+                            className="h-9 px-3 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-violet-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                        >
+                            <ChevronLeft size={16} />
+                            Previous
+                        </button>
+
+                        {Array.from(
+                            { length: totalPages },
+                            (_, index) => index + 1
+                        ).map(page => (
+                            <button
+                                type="button"
+                                key={page}
+                                onClick={() => goToPage(page)}
+                                className={`w-9 h-9 rounded-lg text-sm font-semibold transition ${
+                                    currentPage === page
+                                        ? "bg-violet-600 text-white shadow-sm"
+                                        : "border border-gray-200 text-gray-600 hover:bg-violet-50 hover:text-violet-700"
+                                }`}
+                            >
+                                {page}
+                            </button>
+                        ))}
+
+                        <button
+                            type="button"
+                            onClick={() => goToPage(currentPage + 1)}
+                            disabled={currentPage >= totalPages}
+                            className="h-9 px-3 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-violet-50 disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                        >
+                            Next
+                            <ChevronRight size={16} />
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* LOAD MORE QUESTIONS - FETCHES THE NEXT BATCH */}
+            {hasMore && questions.length > 0 && (
+                <div className="text-center mt-5">
                     <button
                         type="button"
                         onClick={loadMoreQuestions}
                         disabled={loadingMore || loadingQuestions}
-                        className="px-6 py-3 rounded-xl border border-violet-200 text-violet-700 font-semibold hover:bg-violet-50 disabled:opacity-60"
+                        className="px-6 py-3 rounded-xl border border-violet-200 text-violet-700 font-semibold hover:bg-violet-50 disabled:opacity-60 inline-flex items-center justify-center gap-2"
                     >
                         {loadingMore ? (
-                            <span className="flex items-center gap-2">
+                            <>
                                 <Loader2
                                     size={17}
                                     className="animate-spin"
                                 />
-                                Loading...
-                            </span>
+                                Loading Questions...
+                            </>
                         ) : (
                             "Load More Questions"
                         )}

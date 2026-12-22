@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from "react";
@@ -57,13 +56,16 @@ function Header() {
     return (
         <header className="sticky top-0 z-50 w-full bg-gradient-to-r from-[#f5f0ff] via-white to-[#f1eaff] backdrop-blur-xl border-b border-purple-100 shadow-sm">
 
-            <div className="
-                w-full
-                h-[76px] sm:h-[82px]
-                px-4 sm:px-6 lg:px-8
-                grid grid-cols-[1fr_auto_1fr]
-                items-center
-            ">
+            {/* MAIN HEADER */}
+            <div
+                className="
+                    w-full
+                    h-[64px] sm:h-[68px]
+                    px-4 sm:px-6 lg:px-8
+                    grid grid-cols-[1fr_auto_1fr]
+                    items-center
+                "
+            >
 
                 {/* Logo - Left Side */}
                 <Link
@@ -73,20 +75,20 @@ function Header() {
                 >
                     <Image
                         src="/logo.svg"
-                        width={180}
-                        height={60}
+                        width={165}
+                        height={48}
                         alt="Logo"
                         priority
                         className="
-                            w-[145px] sm:w-[165px] lg:w-[180px]
-                            h-[48px] sm:h-[54px]
+                            w-[135px] sm:w-[150px] lg:w-[165px]
+                            h-[40px] sm:h-[44px]
                             object-contain object-left
                         "
                     />
                 </Link>
 
                 {/* Desktop Navigation */}
-                <nav className="hidden md:flex items-center justify-self-center gap-2">
+                <nav className="hidden md:flex items-center justify-self-center gap-1.5">
 
                     {menu.map((item) => {
                         const Icon = item.icon;
@@ -98,7 +100,7 @@ function Header() {
                                 href={item.path}
                                 className={`
                                     flex items-center gap-2
-                                    px-5 py-3
+                                    px-4 py-2.5
                                     rounded-full
                                     text-sm font-semibold
                                     transition-all duration-200
@@ -109,7 +111,7 @@ function Header() {
                                     }
                                 `}
                             >
-                                <Icon size={17} />
+                                <Icon size={16} />
                                 {item.name}
                             </Link>
                         );
@@ -118,7 +120,7 @@ function Header() {
                 </nav>
 
                 {/* Right Actions */}
-                <div className="flex items-center justify-self-end gap-3 sm:gap-4">
+                <div className="flex items-center justify-self-end gap-2 sm:gap-3">
 
                     <div className="flex items-center">
                         <UserButton />
@@ -131,7 +133,7 @@ function Header() {
                         onClick={() => setMobileMenu(!mobileMenu)}
                         className="
                             md:hidden
-                            w-12 h-12
+                            w-10 h-10
                             flex items-center justify-center
                             rounded-xl
                             hover:bg-purple-100
@@ -139,8 +141,8 @@ function Header() {
                         "
                     >
                         {mobileMenu
-                            ? <X size={23} />
-                            : <Menu size={23} />
+                            ? <X size={21} />
+                            : <Menu size={21} />
                         }
                     </button>
 
@@ -150,15 +152,17 @@ function Header() {
 
             {/* Mobile Navigation */}
             {mobileMenu && (
-                <nav className="
-                    md:hidden
-                    bg-white
-                    border-t border-purple-100
-                    px-5 py-4
-                    shadow-lg
-                ">
+                <nav
+                    className="
+                        md:hidden
+                        bg-white
+                        border-t border-purple-100
+                        px-5 py-3
+                        shadow-lg
+                    "
+                >
 
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-1.5">
 
                         {menu.map((item) => {
                             const Icon = item.icon;
@@ -171,8 +175,8 @@ function Header() {
                                     onClick={() => setMobileMenu(false)}
                                     className={`
                                         flex items-center gap-3
-                                        p-3 rounded-xl
-                                        font-medium
+                                        px-3 py-2.5 rounded-xl
+                                        text-sm font-medium
                                         transition-all duration-200
                                         ${
                                             active
@@ -181,7 +185,7 @@ function Header() {
                                         }
                                     `}
                                 >
-                                    <Icon size={19} />
+                                    <Icon size={18} />
                                     {item.name}
                                 </Link>
                             );

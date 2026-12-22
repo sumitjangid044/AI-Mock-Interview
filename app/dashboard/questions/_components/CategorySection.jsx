@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo, useState } from "react";
@@ -256,6 +255,8 @@ const categoryGroups = [
     }
 ];
 
+const INITIAL_VISIBLE_GROUPS = 4;
+
 const popularRoles = [
     "Software & IT",
     "Healthcare & Medical",
@@ -275,6 +276,7 @@ export default function CategorySection({
 }) {
     const [search, setSearch] = useState("");
     const [expanded, setExpanded] = useState({});
+    const [showAllCategories, setShowAllCategories] = useState(false);
 
     const filteredGroups = useMemo(() => {
         const value = search.trim().toLowerCase();
@@ -305,6 +307,11 @@ export default function CategorySection({
 
     const allItems = categoryGroups.flatMap(group => group.items);
 
+    const visibleGroups = useMemo(() => {
+        if (search.trim() || showAllCategories) return filteredGroups;
+        return filteredGroups.slice(0, INITIAL_VISIBLE_GROUPS);
+    }, [filteredGroups, search, showAllCategories]);
+
     const hasSearchMatch = useMemo(() => {
         const value = search.trim().toLowerCase();
 
@@ -331,207 +338,241 @@ export default function CategorySection({
     };
 
     return (
-        <div className="p-5">
+        <>
+            <style jsx global>{`
+                .category-hidden-scrollbar {
+                    scrollbar-width: none;
+                    -ms-overflow-style: none;
+                }
 
-            {/* HEADER */}
-            <div className="mb-5">
-                <div className="flex items-center gap-3 mb-1">
-                    <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
-                        <BookOpen size={20} />
+                .category-hidden-scrollbar::-webkit-scrollbar {
+                    display: none;
+                    width: 0;
+                    height: 0;
+                }
+            `}</style>
+
+            <div className="p-5 min-w-0">
+
+                {/* HEADER */}
+                <div className="mb-5">
+                    <div className="flex items-center gap-3 mb-1">
+                        <div className="w-9 h-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                            <BookOpen size={20} />
+                        </div>
+
+                        <h2 className="text-xl font-bold text-gray-900">
+                            Categories
+                        </h2>
                     </div>
 
-                    <h2 className="text-xl font-bold text-gray-900">
-                        Categories
-                    </h2>
+                    <p className="text-xs text-gray-500 ml-12">
+                        Explore different career fields
+                    </p>
                 </div>
 
-                <p className="text-xs text-gray-500 ml-12">
-                    Explore different career fields
+                {/* SEARCH */}
+                <div className="relative mb-3">
+                    <Search
+                        size={18}
+                        className="absolute left-3 top-3 text-purple-500"
+                    />
+
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" && search.trim()) {
+                                selectCategory(search.trim());
+                            }
+                        }}
+                        placeholder="Search any course, exam or field..."
+                        className="w-full h-11 pl-10 pr-10 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+                    />
+
+                    {search && (
+                        <button
+                            onClick={() => setSearch("")}
+                            className="absolute right-3 top-3 text-gray-400 hover:text-gray-700"
+                        >
+                            <X size={17} />
+                        </button>
+                    )}
+                </div>
+
+                <p className="text-[11px] text-gray-400 mb-5">
+                    Search any profession, technology, exam, class, degree or subject.
                 </p>
-            </div>
 
-            {/* SEARCH */}
-            <div className="relative mb-3">
-                <Search
-                    size={18}
-                    className="absolute left-3 top-3 text-purple-500"
-                />
+                {/* POPULAR CATEGORIES */}
+                {!search && (
+                    <div className="mb-6">
+                        <h3 className="text-xs font-bold tracking-wide text-gray-500 mb-3">
+                            ✨ POPULAR CATEGORIES
+                        </h3>
 
-                <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === "Enter" && search.trim()) {
-                            selectCategory(search.trim());
-                        }
-                    }}
-                    placeholder="Search any course, exam or field..."
-                    className="w-full h-11 pl-10 pr-10 rounded-xl border border-gray-200 bg-gray-50 text-sm outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
-                />
-
-                {search && (
-                    <button
-                        onClick={() => setSearch("")}
-                        className="absolute right-3 top-3 text-gray-400 hover:text-gray-700"
-                    >
-                        <X size={17} />
-                    </button>
+                        <div className="flex flex-wrap gap-2">
+                            {popularRoles.map(item => (
+                                <button
+                                    key={item}
+                                    onClick={() => selectCategory(item)}
+                                    className={`px-3 py-2 rounded-lg border text-xs transition-all ${
+                                        category === item
+                                            ? "bg-purple-600 text-white border-purple-600"
+                                            : "bg-white border-gray-200 hover:border-purple-400 hover:text-purple-600"
+                                    }`}
+                                >
+                                    {item}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 )}
-            </div>
 
-            <p className="text-[11px] text-gray-400 mb-5">
-                Search any profession, technology, exam, class, degree or subject.
-            </p>
-
-            {/* POPULAR CATEGORIES */}
-            {!search && (
-                <div className="mb-6">
-                    <h3 className="text-xs font-bold tracking-wide text-gray-500 mb-3">
-                        ✨ POPULAR CATEGORIES
+                {/* CATEGORY COUNT */}
+                <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-xs font-bold text-gray-500">
+                        {search ? "SEARCH RESULTS" : "ALL CATEGORIES"}
                     </h3>
 
-                    <div className="flex flex-wrap gap-2">
-                        {popularRoles.map(item => (
-                            <button
-                                key={item}
-                                onClick={() => selectCategory(item)}
-                                className={`px-3 py-2 rounded-lg border text-xs transition-all ${
-                                    category === item
-                                        ? "bg-purple-600 text-white border-purple-600"
-                                        : "bg-white border-gray-200 hover:border-purple-400 hover:text-purple-600"
-                                }`}
-                            >
-                                {item}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
+                    <div className="flex items-center gap-3">
+                        <span className="text-xs text-purple-600 font-semibold whitespace-nowrap">
+                            {search
+                                ? filteredGroups.reduce(
+                                    (total, group) => total + group.items.length, 0
+                                )
+                                : allItems.length
+                            } Fields
+                        </span>
 
-            {/* CATEGORY COUNT */}
-            <div className="flex justify-between items-center mb-3">
-                <h3 className="text-xs font-bold text-gray-500">
-                    {search ? "SEARCH RESULTS" : "ALL CATEGORIES"}
-                </h3>
-
-                <span className="text-xs text-purple-600 font-semibold">
-                    {filteredGroups.reduce(
-                        (total, group) => total + group.items.length, 0
-                    )} Fields
-                </span>
-            </div>
-
-            {/* CATEGORY GROUPS */}
-            <div className="space-y-2">
-                {filteredGroups.map(group => {
-                    const Icon = group.icon;
-                    const isOpen = search
-                        ? true
-                        : !!expanded[group.name];
-
-                    return (
-                        <div
-                            key={group.name}
-                            className="border border-gray-100 rounded-xl overflow-hidden"
+                        <button
+                            type="button"
+                            onClick={() => setShowAllCategories(value => !value)}
+                            className="text-xs font-semibold text-purple-600 hover:text-purple-800 whitespace-nowrap"
                         >
-                            <button
-                                onClick={() => setExpanded(prev => ({
-                                    ...prev,
-                                    [group.name]: !prev[group.name]
-                                }))}
-                                className="w-full flex items-center justify-between p-3 bg-white hover:bg-purple-50 transition"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <Icon
-                                        size={19}
-                                        className={group.color}
-                                    />
-
-                                    <div className="text-left">
-                                        <p className="text-sm font-semibold text-gray-800">
-                                            {group.name}
-                                        </p>
-
-                                        <p className="text-[10px] text-gray-400">
-                                            {group.items.length} Specializations
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {isOpen
-                                    ? <ChevronDown size={17} />
-                                    : <ChevronRight size={17} />
-                                }
-                            </button>
-
-                            {isOpen && (
-                                <div className="px-2 pb-2 bg-white">
-                                    {group.items.map(item => (
-                                        <button
-                                            key={item}
-                                            onClick={() => selectCategory(item)}
-                                            className={`w-full text-left text-xs px-3 py-2 rounded-lg transition ${
-                                                category === item
-                                                    ? "bg-purple-600 text-white font-semibold"
-                                                    : "text-gray-600 hover:bg-purple-50 hover:text-purple-700"
-                                            }`}
-                                        >
-                                            {item}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* CUSTOM SEARCH */}
-            {search.trim() && !exactMatch && !hasSearchMatch && (
-                <button
-                    onClick={() => selectCategory(search.trim())}
-                    className="w-full mt-4 p-3 text-left rounded-xl border border-dashed border-purple-300 bg-purple-50 hover:bg-purple-100 transition"
-                >
-                    <div className="flex items-center gap-2 text-purple-700 text-sm font-semibold">
-                        <BriefcaseBusiness size={17} />
-                        Use "{search.trim()}"
+                            {showAllCategories ? "View Less ↑" : "View All ↓"}
+                        </button>
                     </div>
-
-                    <p className="text-[10px] text-gray-500 ml-6 mt-1">
-                        Generate AI questions for this custom category
-                    </p>
-                </button>
-            )}
-
-            {search && filteredGroups.length === 0 && (
-                <p className="text-xs text-gray-400 text-center mt-4">
-                    No matching category. You can still use your custom search.
-                </p>
-            )}
-
-            {/* SELECTED CATEGORY */}
-            {category && (
-                <div className="mt-5 p-3 rounded-xl bg-purple-50 border border-purple-100">
-                    <p className="text-[10px] text-purple-500 font-semibold mb-1">
-                        SELECTED CATEGORY
-                    </p>
-
-                    <p className="text-sm font-bold text-purple-800">
-                        {category}
-                    </p>
-
-                    <button
-                        onClick={() => {
-                            setCategory(null);
-                            setExperience(null);
-                        }}
-                        className="text-xs text-purple-600 mt-2 hover:underline"
-                    >
-                        Clear selection
-                    </button>
                 </div>
-            )}
-        </div>
+
+                {/* CATEGORY GROUPS - INDEPENDENT HIDDEN SCROLL AREA */}
+                <div
+                    className={`category-hidden-scrollbar space-y-2 overflow-y-auto pr-1 ${
+                        showAllCategories || search
+                            ? "max-h-[440px]"
+                            : "max-h-[300px]"
+                    }`}
+                >
+                    {visibleGroups.map(group => {
+                        const Icon = group.icon;
+                        const isOpen = search
+                            ? true
+                            : !!expanded[group.name];
+
+                        return (
+                            <div
+                                key={group.name}
+                                className="border border-gray-100 rounded-xl overflow-hidden"
+                            >
+                                <button
+                                    onClick={() => setExpanded(prev => ({
+                                        ...prev,
+                                        [group.name]: !prev[group.name]
+                                    }))}
+                                    className="w-full flex items-center justify-between p-3 bg-white hover:bg-purple-50 transition"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <Icon
+                                            size={19}
+                                            className={group.color}
+                                        />
+
+                                        <div className="text-left">
+                                            <p className="text-sm font-semibold text-gray-800">
+                                                {group.name}
+                                            </p>
+
+                                            <p className="text-[10px] text-gray-400">
+                                                {group.items.length} Specializations
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {isOpen
+                                        ? <ChevronDown size={17} />
+                                        : <ChevronRight size={17} />
+                                    }
+                                </button>
+
+                                {isOpen && (
+                                    <div className="px-2 pb-2 bg-white">
+                                        {group.items.map(item => (
+                                            <button
+                                                key={item}
+                                                onClick={() => selectCategory(item)}
+                                                className={`w-full text-left text-xs px-3 py-2 rounded-lg transition ${
+                                                    category === item
+                                                        ? "bg-purple-600 text-white font-semibold"
+                                                        : "text-gray-600 hover:bg-purple-50 hover:text-purple-700"
+                                                }`}
+                                            >
+                                                {item}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+
+                {/* CUSTOM SEARCH */}
+                {search.trim() && !exactMatch && !hasSearchMatch && (
+                    <button
+                        onClick={() => selectCategory(search.trim())}
+                        className="w-full mt-4 p-3 text-left rounded-xl border border-dashed border-purple-300 bg-purple-50 hover:bg-purple-100 transition"
+                    >
+                        <div className="flex items-center gap-2 text-purple-700 text-sm font-semibold">
+                            <BriefcaseBusiness size={17} />
+                            Use "{search.trim()}"
+                        </div>
+
+                        <p className="text-[10px] text-gray-500 ml-6 mt-1">
+                            Generate AI questions for this custom category
+                        </p>
+                    </button>
+                )}
+
+                {search && filteredGroups.length === 0 && (
+                    <p className="text-xs text-gray-400 text-center mt-4">
+                        No matching category. You can still use your custom search.
+                    </p>
+                )}
+
+                {/* SELECTED CATEGORY */}
+                {category && (
+                    <div className="mt-5 p-3 rounded-xl bg-purple-50 border border-purple-100">
+                        <p className="text-[10px] text-purple-500 font-semibold mb-1">
+                            SELECTED CATEGORY
+                        </p>
+
+                        <p className="text-sm font-bold text-purple-800">
+                            {category}
+                        </p>
+
+                        <button
+                            onClick={() => {
+                                setCategory(null);
+                                setExperience(null);
+                            }}
+                            className="text-xs text-purple-600 mt-2 hover:underline"
+                        >
+                            Clear selection
+                        </button>
+                    </div>
+                )}
+            </div>
+        </>
     );
 }

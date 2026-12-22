@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import fs from "fs";
@@ -7,6 +6,64 @@ import path from "path";
 export const runtime = "nodejs";
 
 const PISTON_BASE_URL = "https://emkc.org/api/v2/piston";
+
+function toSafeText(value) {
+    if (value === null || value === undefined) return "";
+
+    if (typeof value === "string") return value;
+
+    if (typeof value === "number" || typeof value === "boolean") {
+        return String(value);
+    }
+
+    if (Array.isArray(value)) {
+        return value.map(toSafeText).filter(Boolean).join("\n");
+    }
+
+    if (typeof value === "object") {
+        const nestedValue =
+            value.code ??
+            value.content ??
+            value.text ??
+            value.source ??
+            value.value;
+
+        if (nestedValue !== undefined && nestedValue !== value) {
+            return toSafeText(nestedValue);
+        }
+
+        try {
+            return JSON.stringify(value, null, 2);
+        } catch {
+            return String(value);
+        }
+    }
+
+    return String(value);
+}
+
+function normalizeAIResult(value) {
+    const result =
+        value && typeof value === "object" && !Array.isArray(value)
+            ? value
+            : {};
+
+    return {
+        ...result,
+        approach: toSafeText(result.approach),
+        analysis: toSafeText(result.analysis),
+        code: toSafeText(
+            result.code ?? result.solution ?? result.output
+        ),
+        complexity: toSafeText(result.complexity),
+        explanation: toSafeText(result.explanation),
+        hints: Array.isArray(result.hints)
+            ? result.hints.map(toSafeText).filter(Boolean)
+            : result.hints
+                ? [toSafeText(result.hints)].filter(Boolean)
+                : []
+    };
+}
 
 function getCategories() {
     const filePath = path.join(
@@ -43,7 +100,9 @@ function getCategories() {
                 item.name === "Mechanical" ? "settings" :
                 item.name === "DSA" ? "layers" : "code",
             specializations: item.specializations
-                .filter(topic => typeof topic === "string" && topic.trim())
+                .filter(topic =>
+                    typeof topic === "string" && topic.trim()
+                )
                 .map(name => ({
                     name,
                     description: `Practice ${name} coding problems`
@@ -94,8 +153,8 @@ async function generateJSON(prompt) {
 
     const content = response.choices?.[0]?.message?.content;
 
-    if (!content || !content.trim()) {
-        throw new Error("OpenAI returned an empty response.");
+    if (typeof content !== "string" || !content.trim()) {
+        throw new Error("OpenAI returned an empty or non-text response.");
     }
 
     try {
@@ -160,7 +219,7 @@ export async function POST(req) {
         if (action === "topics") {
             const { category } = body;
 
-            if (!category) {
+            if (typeof category !== "string" || !category.trim()) {
                 return NextResponse.json(
                     {
                         success: false,
@@ -258,11 +317,28 @@ export async function POST(req) {
                 }
             `);
 
+            const questions = Array.isArray(data.questions)
+                ? data.questions
+                    .filter(item =>
+                        item && typeof item === "object"
+                    )
+                    .map(item => ({
+                        ...item,
+                        title: toSafeText(item.title),
+                        description: toSafeText(item.description),
+                        difficulty: toSafeText(item.difficulty),
+                        tags: Array.isArray(item.tags)
+                            ? item.tags.map(toSafeText).filter(Boolean)
+                            : [],
+                        sampleInput: toSafeText(item.sampleInput),
+                        sampleOutput: toSafeText(item.sampleOutput),
+                        timeLimit: toSafeText(item.timeLimit || "10 min")
+                    }))
+                : [];
+
             return NextResponse.json({
                 success: true,
-                questions: Array.isArray(data.questions)
-                    ? data.questions
-                    : []
+                questions
             });
         }
 
@@ -286,6 +362,11 @@ export async function POST(req) {
                 );
             }
 
+            const questionText =
+                typeof question === "string"
+                    ? question
+                    : JSON.stringify(question);
+
             let prompt;
 
             if (action === "answer") {
@@ -294,7 +375,7 @@ export async function POST(req) {
 
                     Category: ${category}
                     Specialization: ${topic}
-                    Problem: ${JSON.stringify(question)}
+                    Problem: ${questionText}
                     Programming language: ${language || "JavaScript"}
 
                     Provide:
@@ -311,7 +392,12 @@ export async function POST(req) {
                         "explanation": "Detailed explanation"
                     }
 
-                    Do not return pseudocode.
+                    Requirements:
+                    - Return code as a plain string.
+                    - Do not return an object or array in the code field.
+                    - Do not return pseudocode.
+                    - Include complete input and output handling.
+                    - The code must match the selected language.
                 `;
             } else {
                 prompt = `
@@ -319,11 +405,11 @@ export async function POST(req) {
 
                     Category: ${category}
                     Specialization: ${topic}
-                    Problem: ${JSON.stringify(question)}
+                    Problem: ${questionText}
                     Programming language: ${language || "JavaScript"}
 
                     User submitted code:
-                    ${code || "No code submitted yet."}
+                    ${toSafeText(code) || "No code submitted yet."}
 
                     Review the code, identify bugs, explain improvements,
                     provide hints and complete corrected code.
@@ -335,14 +421,21 @@ export async function POST(req) {
                         "code": "Complete corrected code",
                         "complexity": "Time and space complexity"
                     }
+
+                    Requirements:
+                    - Return code as a plain string.
+                    - Do not return an object or array in the code field.
+                    - Provide complete executable code.
+                    - Keep hints as an array of strings.
                 `;
             }
 
-            const result = await generateJSON(prompt);
+            const rawResult = await generateJSON(prompt);
+            const normalizedResult = normalizeAIResult(rawResult);
 
             return NextResponse.json({
                 success: true,
-                result
+                result: normalizedResult
             });
         }
 
@@ -364,11 +457,19 @@ export async function POST(req) {
                 input = ""
             } = body;
 
-            if (!language || !code?.trim()) {
+            const languageText =
+                typeof language === "string"
+                    ? language.trim()
+                    : "";
+
+            const codeText = toSafeText(code);
+            const inputText = toSafeText(input);
+
+            if (!languageText || !codeText.trim()) {
                 return NextResponse.json(
                     {
                         success: false,
-                        error: "Language and code are required."
+                        error: "Language and valid code are required."
                     },
                     { status: 400 }
                 );
@@ -378,7 +479,8 @@ export async function POST(req) {
 
             const selectedRuntime = runtimes.find(
                 item =>
-                    item.language?.toLowerCase() === language.toLowerCase()
+                    typeof item?.language === "string" &&
+                    item.language.toLowerCase() === languageText.toLowerCase()
             );
 
             if (!selectedRuntime) {
@@ -403,10 +505,10 @@ export async function POST(req) {
                         version: selectedRuntime.version,
                         files: [
                             {
-                                content: code
+                                content: codeText
                             }
                         ],
-                        stdin: input
+                        stdin: inputText
                     })
                 }
             );
